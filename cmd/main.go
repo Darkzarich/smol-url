@@ -1,11 +1,26 @@
 package main
 
 import (
+	"fmt"
 	"log/slog"
+	"net/http"
 	"smol-url/internal/config"
+	"smol-url/internal/handlers/url/save"
 	"smol-url/internal/logger"
+	ml "smol-url/internal/middleware/logger"
 	"smol-url/internal/storage/sqlite"
+
+	"github.com/gin-contrib/requestid"
+	"github.com/gin-gonic/gin"
 )
+
+// MOCK
+type URLSaver struct {
+}
+
+func (u URLSaver) SaveURL(URL, alias string) (int64, error) {
+	return 0, nil
+}
 
 func main() {
 	cfg := config.MustLoad()
@@ -18,6 +33,22 @@ func main() {
 		log.Error("failed to initialize storage", logger.ErrAttr(err))
 	}
 
+	r := gin.New()
+
+	r.Use(requestid.New())
+	r.Use(gin.CustomRecovery(func(c *gin.Context, recovered any) {
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
+	}))
+	r.Use(ml.New(log))
+
+	r.POST("/url", save.New(log, &URLSaver{}))
+
 	log.Info("initializing server", slog.String("address", cfg.Address))
 	log.Debug("logger debug mode enabled")
+
+	r.Run(cfg.Address)
+
+	fmt.Printf("%+v", storage)
 }
