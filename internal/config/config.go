@@ -8,8 +8,16 @@ import (
 	"github.com/ilyakaznacheev/cleanenv"
 )
 
+type Env string
+
+const (
+	EnvLocal Env = "local"
+	EnvDev   Env = "dev"
+	EnvProd  Env = "prod"
+)
+
 type Config struct {
-	Env         string `yaml:"env" env-default:"dev"`
+	Env         Env    `yaml:"env" env-default:"dev"`
 	StoragePath string `yaml:"storage_path" env-required:"true"`
 	HTTPServer
 }
