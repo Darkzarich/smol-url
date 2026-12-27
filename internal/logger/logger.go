@@ -21,7 +21,7 @@ func NewLogger(env config.Env) *slog.Logger {
 	return log
 }
 
-func Err(err error) slog.Attr {
+func ErrAttr(err error) slog.Attr {
 	return slog.Attr{
 		Key:   "error",
 		Value: slog.StringValue(err.Error()),
