@@ -14,14 +14,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// MOCK
-type URLSaver struct {
-}
-
-func (u URLSaver) SaveURL(URL, alias string) (int64, error) {
-	return 0, nil
-}
-
 func main() {
 	cfg := config.MustLoad()
 
@@ -43,7 +35,7 @@ func main() {
 	}))
 	r.Use(ml.New(log))
 
-	r.POST("/url", save.New(log, &URLSaver{}))
+	r.POST("/url", save.New(log, storage))
 
 	log.Info("initializing server", slog.String("address", cfg.Address))
 	log.Debug("logger debug mode enabled")
