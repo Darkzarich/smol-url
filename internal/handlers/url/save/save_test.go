@@ -3,13 +3,14 @@ package save_test
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"smol-url/internal/handlers/url/save"
+	"smol-url/internal/storage"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-openapi/testify/v2/require"
@@ -17,17 +18,77 @@ import (
 )
 
 func TestSaveHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	log := slog.New(slog.DiscardHandler)
+
 	cases := []struct {
-		name      string // Test title
-		alias     string
-		url       string
-		respError string // Expected err
-		mockError error
+		name           string
+		rawBody        string // overrides JSON marshaling when set (e.g., empty body / broken JSON)
+		alias          string
+		url            string
+		expectedStatus int
+		respError      string
+		mockError      error
+		expectMockCall bool
 	}{
 		{
-			name:  "Success",
-			alias: "test_alias",
-			url:   "https://google.com",
+			name:           "Success with custom alias",
+			alias:          "test_alias",
+			url:            "https://google.com",
+			expectedStatus: http.StatusOK,
+			expectMockCall: true,
+		},
+		{
+			name:           "Success with generated alias",
+			alias:          "",
+			url:            "https://google.com",
+			expectedStatus: http.StatusOK,
+			expectMockCall: true,
+		},
+		{
+			name:           "Empty request body",
+			rawBody:        "",
+			expectedStatus: http.StatusBadRequest,
+			respError:      "empty request",
+		},
+		{
+			name:           "Invalid JSON",
+			rawBody:        `{"url":`,
+			expectedStatus: http.StatusBadRequest,
+			respError:      "failed to decode request",
+		},
+		{
+			name:           "Missing URL",
+			alias:          "some_alias",
+			url:            "",
+			expectedStatus: http.StatusBadRequest,
+			respError:      "failed to decode request",
+		},
+		{
+			name:           "Invalid URL format",
+			alias:          "some_alias",
+			url:            "not-a-valid-url",
+			expectedStatus: http.StatusBadRequest,
+			respError:      "failed to decode request",
+		},
+		{
+			name:           "URL already exists",
+			alias:          "test_alias",
+			url:            "https://google.com",
+			expectedStatus: http.StatusBadRequest,
+			respError:      "url already exists",
+			mockError:      storage.ErrURLExists,
+			expectMockCall: true,
+		},
+		{
+			name:           "SaveURL internal error",
+			alias:          "test_alias",
+			url:            "https://google.com",
+			expectedStatus: http.StatusInternalServerError,
+			respError:      "failed to add url",
+			mockError:      errors.New("unexpected db error"),
+			expectMockCall: true,
 		},
 	}
 
@@ -35,34 +96,54 @@ func TestSaveHandler(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			urlSaverMock := save.NewMockURLSaver(t)
 
-			if tc.respError == "" || tc.mockError != nil {
-				urlSaverMock.On("SaveURL", tc.url, mock.AnythingOfType("string")).
+			if tc.expectMockCall {
+				var aliasMatcher any = mock.AnythingOfType("string")
+				if tc.alias != "" {
+					aliasMatcher = tc.alias
+				}
+
+				urlSaverMock.On("SaveURL", tc.url, aliasMatcher).
 					Return(int64(1), tc.mockError).
 					Once()
 			}
-
-			log := slog.New(slog.DiscardHandler)
 
 			handler := save.New(log, urlSaverMock)
 
 			router := gin.New()
 			router.POST("/url", handler)
 
-			input := fmt.Sprintf(`{"url": "%s", "alias": "%s"}`, tc.url, tc.alias)
+			var bodyBytes []byte
+			if tc.rawBody != "" || tc.name == "Empty request body" {
+				bodyBytes = []byte(tc.rawBody)
+			} else {
+				var err error
+				bodyBytes, err = json.Marshal(map[string]string{
+					"url":   tc.url,
+					"alias": tc.alias,
+				})
+				require.NoError(t, err)
+			}
 
-			req, err := http.NewRequest(http.MethodPost, "/url", bytes.NewReader([]byte(input)))
+			req, err := http.NewRequest(http.MethodPost, "/url", bytes.NewReader(bodyBytes))
+			require.NoError(t, err)
+			req.Header.Set("Content-Type", "application/json")
 
 			rr := httptest.NewRecorder()
 			router.ServeHTTP(rr, req)
 
-			body := rr.Body.String()
+			require.Equal(t, tc.expectedStatus, rr.Code)
 
 			var resp save.Response
-
-			require.NoError(t, err)
-			require.Equal(t, rr.Code, http.StatusOK)
-			require.NoError(t, json.Unmarshal([]byte(body), &resp))
+			require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
 			require.Equal(t, tc.respError, resp.Error)
+
+			if tc.expectedStatus == http.StatusOK {
+				if tc.alias != "" {
+					require.Equal(t, tc.alias, resp.Alias)
+				} else {
+					require.Len(t, resp.Alias, 6)
+				}
+			}
 		})
 	}
 }

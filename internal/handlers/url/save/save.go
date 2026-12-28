@@ -65,6 +65,8 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 			alias, err = gonanoid.New(aliasLength)
 			if err != nil {
 				log.Error("failed to generate random alias", logger.ErrAttr(err))
+
+				return
 			}
 		}
 
@@ -74,6 +76,11 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 
 			c.JSON(http.StatusBadRequest, types.Error("url already exists"))
 
+			return
+		}
+		if err != nil {
+			log.Error("failed to add url", logger.ErrAttr(err))
+			c.JSON(http.StatusInternalServerError, types.Error("failed to add url"))
 			return
 		}
 
