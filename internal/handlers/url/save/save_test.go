@@ -7,8 +7,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"smol-url/internal/handlers/url/save"
 	"testing"
+
+	"smol-url/internal/handlers/url/save"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-openapi/testify/v2/require"

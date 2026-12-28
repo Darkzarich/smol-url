@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+
 	"smol-url/internal/config"
 	"smol-url/internal/handlers/url/save"
 	"smol-url/internal/logger"

@@ -3,6 +3,7 @@ package logger
 import (
 	"log/slog"
 	"os"
+
 	"smol-url/internal/config"
 )
 
