@@ -9,10 +9,10 @@ A tiny URL-shortener pet project written in Go.
 - Deletes short codes
 - Stores mappings in SQLite
 
-Save link:
+Save link (requires basic auth):
 
 ```sh
-curl -X POST -d '{"URL": "https://google.com"}' "localhost:8080/url"
+curl -u admin:secret -X POST -d '{"URL": "https://google.com"}' "localhost:8080/url"
 
 > {"status":"OK","alias":"c1UPzQ"}
 ```
@@ -23,10 +23,10 @@ Open the link in your browser:
 http://localhost:8080/c1UPzQ
 ```
 
-Delete the link:
+Delete the link (requires basic auth):
 
 ```sh
-curl -X DELETE "localhost:8080/url/c1UPzQ"
+curl -u admin:secret -X DELETE "localhost:8080/url/c1UPzQ"
 
 > {"status":"OK"}
 ```

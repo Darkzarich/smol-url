@@ -1,0 +1,9 @@
+package auth
+
+import "github.com/gin-gonic/gin"
+
+func New(user, password string) gin.HandlerFunc {
+	return gin.BasicAuth(gin.Accounts{
+		user: password,
+	})
+}

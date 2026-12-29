@@ -10,6 +10,7 @@ import (
 	"smol-url/internal/handlers/url/redirect"
 	"smol-url/internal/handlers/url/save"
 	"smol-url/internal/logger"
+	"smol-url/internal/middleware/auth"
 	ml "smol-url/internal/middleware/logger"
 	"smol-url/internal/storage/sqlite"
 
@@ -38,8 +39,10 @@ func main() {
 	}))
 	r.Use(ml.New(log))
 
-	r.POST("/url", save.New(log, storage))
-	r.DELETE("/url/:alias", delete.New(log, storage))
+	basicAuth := auth.New(cfg.User, cfg.Password)
+
+	r.POST("/url", basicAuth, save.New(log, storage))
+	r.DELETE("/url/:alias", basicAuth, delete.New(log, storage))
 	r.GET("/:alias", redirect.New(log, storage))
 
 	log.Info("initializing server", slog.String("address", cfg.Address))
