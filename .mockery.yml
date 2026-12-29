@@ -32,3 +32,6 @@ packages:
   smol-url/internal/handlers/url/redirect:
     interfaces:
       URLGetter:
+  smol-url/internal/handlers/url/delete:
+    interfaces:
+      URLDeleter:
