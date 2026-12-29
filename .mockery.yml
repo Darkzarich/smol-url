@@ -29,3 +29,6 @@ packages:
   smol-url/internal/handlers/url/save:
     interfaces:
       URLSaver:
+  smol-url/internal/handlers/url/redirect:
+    interfaces:
+      URLGetter:
