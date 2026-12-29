@@ -6,6 +6,7 @@ A tiny URL-shortener pet project written in Go.
 
 - Accepts a long URL and returns a short code
 - Redirects short codes to the original URL
+- Deletes short codes
 - Stores mappings in SQLite
 
 Save link:
@@ -20,6 +21,14 @@ Open the link in your browser:
 
 ```
 http://localhost:8080/c1UPzQ
+```
+
+Delete the link:
+
+```sh
+curl -X DELETE "localhost:8080/url/c1UPzQ"
+
+> {"status":"OK"}
 ```
 
 ## Quick start

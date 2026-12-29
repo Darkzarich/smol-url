@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"smol-url/internal/config"
+	"smol-url/internal/handlers/url/delete"
 	"smol-url/internal/handlers/url/redirect"
 	"smol-url/internal/handlers/url/save"
 	"smol-url/internal/logger"
@@ -38,6 +39,7 @@ func main() {
 	r.Use(ml.New(log))
 
 	r.POST("/url", save.New(log, storage))
+	r.DELETE("/url/:alias", delete.New(log, storage))
 	r.GET("/:alias", redirect.New(log, storage))
 
 	log.Info("initializing server", slog.String("address", cfg.Address))
