@@ -1,4 +1,4 @@
-.PHONY: generate-mocks generate build run test
+.PHONY: generate-mocks generate build run test test-functional
 
 BINARY_NAME=smol-url
 CONFIG_PATH=./config/local.yaml
@@ -29,6 +29,23 @@ test:
 	@echo "🧪 Running tests..."
 	@go test -v -race ./...
 	@echo "✅ Tests completed"
+
+test-functional: build
+	@echo "🧪 Running functional tests..."
+	@CONFIG_PATH=$(CONFIG_PATH) ./bin/$(BINARY_NAME) >/tmp/smol-url-functional.log 2>&1 & \
+	server_pid=$$!; \
+	trap 'kill $$server_pid 2>/dev/null || true; wait $$server_pid 2>/dev/null || true' EXIT; \
+	for i in $$(seq 1 50); do \
+		if ! kill -0 $$server_pid 2>/dev/null; then \
+			echo "❌ Server failed to start:"; \
+			cat /tmp/smol-url-functional.log; \
+			exit 1; \
+		fi; \
+		curl -s -o /dev/null http://localhost:8080/ready && break; \
+		sleep 0.1; \
+	done; \
+	go test -v -race -count=1 -tags=functional ./tests/...
+	@echo "✅ Functional tests completed"
 
 fmt:
 	@echo "💅 Formatting code..."

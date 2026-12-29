@@ -40,6 +40,18 @@ make init
 make run
 ```
 
+Run unit tests:
+
+```sh
+make test
+```
+
+Run functional tests (starts and stops the server automatically):
+
+```sh
+make test-functional
+```
+
 ## Check available links
 
 ```bash
