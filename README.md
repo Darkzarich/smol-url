@@ -8,13 +8,32 @@ A tiny URL-shortener pet project written in Go.
 - Redirects short codes to the original URL
 - Stores mappings in SQLite
 
+Save link:
+
+```sh
+curl -X POST -d '{"URL": "https://google.com"}' "localhost:8080/url"
+
+> {"status":"OK","alias":"c1UPzQ"}
+```
+
+Open the link in your browser:
+
+```
+http://localhost:8080/c1UPzQ
+```
+
 ## Quick start
 
 Requirements: Go 1.27+
 
 ```sh
-CONFIG_PATH=./config/local.yaml go run cmd/main.go
+make init
+make run
+```
 
-# After build
-CONFIG_PATH=./config/local.yaml ./main
+## Check available links
+
+```bash
+sqlite3 -readonly storage/storage.db \
+  "SELECT * FROM url;"
 ```
