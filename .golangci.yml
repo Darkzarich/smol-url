@@ -1,0 +1,15 @@
+version: '2'
+
+run:
+  build-tags:
+    - functional
+
+linters:
+  default: standard
+
+formatters:
+  enable:
+    - gofumpt
+  settings:
+    gofumpt:
+      module-path: smol-url

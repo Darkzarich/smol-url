@@ -1,4 +1,4 @@
-.PHONY: generate-mocks generate build run test test-functional
+.PHONY: generate-mocks generate build run lint test test-functional
 
 BINARY_NAME=smol-url
 CONFIG_PATH=./config/local.yaml
@@ -24,6 +24,9 @@ build:
 run: build
 	@echo "🚀 Starting $(BINARY_NAME)..."
 	@CONFIG_PATH=$(CONFIG_PATH) ./bin/$(BINARY_NAME) run
+
+lint:
+	golangci-lint run
 
 test:
 	@echo "🧪 Running tests..."

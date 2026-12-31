@@ -29,8 +29,7 @@ func New(storagePath string) (*Storage, error) {
 	}
 
 	if err := db.Ping(); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("%s: ping db: %w", op, err)
+		return nil, fmt.Errorf("%s: ping db: %w", op, errors.Join(err, db.Close()))
 	}
 
 	const schema = `
@@ -41,8 +40,7 @@ func New(storagePath string) (*Storage, error) {
 	);`
 
 	if _, err := db.Exec(schema); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("%s: create schema: %w", op, err)
+		return nil, fmt.Errorf("%s: create schema: %w", op, errors.Join(err, db.Close()))
 	}
 
 	return &Storage{db: db}, nil

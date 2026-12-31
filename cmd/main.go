@@ -1,9 +1,9 @@
 package main
 
 import (
-	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 
 	"smol-url/internal/config"
 	"smol-url/internal/handlers/url/delete"
@@ -48,7 +48,8 @@ func main() {
 	log.Info("initializing server", slog.String("address", cfg.Address))
 	log.Debug("logger debug mode enabled")
 
-	r.Run(cfg.Address)
-
-	fmt.Printf("%+v", storage)
+	if err := r.Run(cfg.Address); err != nil {
+		log.Error("failed to run HTTP server", logger.ErrAttr(err))
+		os.Exit(1)
+	}
 }
