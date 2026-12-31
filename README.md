@@ -52,6 +52,18 @@ Run functional tests (starts and stops the server automatically):
 make test-functional
 ```
 
+## Git hooks
+
+Install Lefthook and put the golangci-lint v2 release used by CI on your `PATH`. [Lefthook installation](https://github.com/evilmartians/lefthook#install) · [golangci-lint releases](https://github.com/golangci/golangci-lint/releases) · [CI workflow](.github/workflows/ci.yml)
+
+Enable the hooks once per clone.
+
+```sh
+lefthook install
+```
+
+Commits check staged changes for whitespace errors. Pushes run `make lint test`.
+
 ## Check available links
 
 ```bash

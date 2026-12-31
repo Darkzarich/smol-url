@@ -1,0 +1,9 @@
+pre-commit:
+  jobs:
+    - name: Check staged whitespace
+      run: git --no-pager diff --cached --check
+
+pre-push:
+  jobs:
+    - name: Lint and unit tests
+      run: make lint test
