@@ -1,7 +1,8 @@
 .PHONY: generate-mocks generate build run lint-install lint test test-functional
 
 BINARY_NAME=smol-url
-CONFIG_PATH=./config/local.yaml
+LOCAL_CONFIG_PATH=./config/local.yaml
+CONFIG_PATH=$(LOCAL_CONFIG_PATH)
 GOLANGCI_LINT_VERSION=v2.16.0
 GOLANGCI_LINT_DIR=./bin/tools
 
@@ -22,6 +23,13 @@ build:
 	@mkdir -p bin
 	@go build -o bin/$(BINARY_NAME) cmd/main.go
 	@echo "✅ Build completed: bin/$(BINARY_NAME)"
+
+ifeq ($(CONFIG_PATH),$(LOCAL_CONFIG_PATH))
+run test-functional: | storage
+endif
+
+storage:
+	@mkdir -p $@
 
 run: build
 	@echo "🚀 Starting $(BINARY_NAME)..."

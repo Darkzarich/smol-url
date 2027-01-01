@@ -8,7 +8,6 @@ import (
 	"smol-url/internal/config"
 
 	"github.com/go-openapi/testify/v2/require"
-	"github.com/ilyakaznacheev/cleanenv"
 )
 
 func writeConfig(t *testing.T, content string) string {
@@ -35,7 +34,7 @@ func unsetEnv(t *testing.T, key string) {
 	})
 }
 
-func TestReadConfig(t *testing.T) {
+func TestLoad(t *testing.T) {
 	t.Run("Loads HTTP server credentials from YAML", func(t *testing.T) {
 		unsetEnv(t, "HTTP_SERVER_PASSWORD")
 
@@ -50,9 +49,10 @@ http_server:
   password: 'secret'
 `)
 
-		var cfg config.Config
-		require.NoError(t, cleanenv.ReadConfig(path, &cfg))
+		cfg, err := config.Load(path)
+		require.NoError(t, err)
 
+		require.Equal(t, config.EnvLocal, cfg.Env)
 		require.Equal(t, "admin", cfg.User)
 		require.Equal(t, "secret", cfg.Password)
 		require.Equal(t, "localhost:8080", cfg.Address)
@@ -68,13 +68,14 @@ http_server:
   password: 'from-yaml'
 `)
 
-		var cfg config.Config
-		require.NoError(t, cleanenv.ReadConfig(path, &cfg))
+		cfg, err := config.Load(path)
+		require.NoError(t, err)
 
+		require.Equal(t, config.EnvDev, cfg.Env)
 		require.Equal(t, "from-env", cfg.Password)
 	})
 
-	t.Run("Rejects missing credentials", func(t *testing.T) {
+	t.Run("Rejects missing required fields", func(t *testing.T) {
 		unsetEnv(t, "HTTP_SERVER_PASSWORD")
 
 		cases := []struct {
@@ -97,15 +98,48 @@ http_server:
   user: 'admin'
 `,
 			},
+			{
+				name: "Missing storage path",
+				yaml: `
+http_server:
+  user: 'admin'
+  password: 'secret'
+`,
+			},
 		}
 
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				path := writeConfig(t, tc.yaml)
 
-				var cfg config.Config
-				require.Error(t, cleanenv.ReadConfig(path, &cfg))
+				_, err := config.Load(path)
+				require.Error(t, err)
 			})
 		}
+	})
+
+	t.Run("Rejects unknown environment", func(t *testing.T) {
+		path := writeConfig(t, `
+env: 'staging'
+storage_path: './storage/storage.db'
+http_server:
+  user: 'admin'
+  password: 'secret'
+`)
+
+		_, err := config.Load(path)
+		require.ErrorContains(t, err, `unknown environment "staging"`)
+	})
+
+	t.Run("Rejects empty config path", func(t *testing.T) {
+		_, err := config.Load("")
+		require.ErrorContains(t, err, "configuration path is required")
+	})
+
+	t.Run("Rejects missing config file", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "missing.yaml")
+		_, err := config.Load(path)
+		require.ErrorIs(t, err, os.ErrNotExist)
+		require.ErrorContains(t, err, path)
 	})
 }

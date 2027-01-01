@@ -1,8 +1,8 @@
 package config
 
 import (
-	"log"
-	"os"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/ilyakaznacheev/cleanenv"
@@ -30,22 +30,20 @@ type HTTPServer struct {
 	Password    string        `yaml:"password" env-required:"true" env:"HTTP_SERVER_PASSWORD"`
 }
 
-func MustLoad() *Config {
-	configPath := os.Getenv("CONFIG_PATH")
-	if configPath == "" {
-		log.Fatal("CONFIG_PATH environment variable is not set")
-	}
-
-	if _, err := os.Stat(configPath); err != nil {
-		log.Fatalf("error opening config file: %s", err)
+func Load(path string) (Config, error) {
+	if path == "" {
+		return Config{}, errors.New("configuration path is required")
 	}
 
 	var cfg Config
-
-	err := cleanenv.ReadConfig(configPath, &cfg)
-	if err != nil {
-		log.Fatalf("error reading config file: %s", err)
+	if err := cleanenv.ReadConfig(path, &cfg); err != nil {
+		return Config{}, fmt.Errorf("read configuration %q: %w", path, err)
 	}
 
-	return &cfg
+	switch cfg.Env {
+	case EnvLocal, EnvDev, EnvProd:
+		return cfg, nil
+	default:
+		return Config{}, fmt.Errorf("unknown environment %q (expected local, dev, or prod)", cfg.Env)
+	}
 }

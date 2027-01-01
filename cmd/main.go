@@ -19,7 +19,11 @@ import (
 )
 
 func main() {
-	cfg := config.MustLoad()
+	cfg, err := config.Load(os.Getenv("CONFIG_PATH"))
+	if err != nil {
+		slog.Error("failed to load configuration from CONFIG_PATH", logger.ErrAttr(err))
+		os.Exit(1)
+	}
 
 	log := logger.NewLogger(cfg.Env)
 	log = log.With(slog.String("env", string(cfg.Env)))
@@ -27,6 +31,7 @@ func main() {
 	storage, err := sqlite.New(cfg.StoragePath)
 	if err != nil {
 		log.Error("failed to initialize storage", logger.ErrAttr(err))
+		os.Exit(1)
 	}
 
 	r := gin.New()

@@ -40,6 +40,8 @@ make init
 make run
 ```
 
+`make run` and `make test-functional` create the database directory for the default local config. For a custom config, create its database directory before starting the service.
+
 Run unit tests:
 
 ```sh
