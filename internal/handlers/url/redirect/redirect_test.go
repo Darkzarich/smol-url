@@ -1,17 +1,21 @@
 package redirect_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 
 	"smol-url/internal/handlers/url/redirect"
 	"smol-url/internal/storage"
 	"smol-url/internal/types"
 
+	"github.com/gin-contrib/requestid"
 	"github.com/gin-gonic/gin"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -100,5 +104,37 @@ func TestRedirectHandler(t *testing.T) {
 			require.Equal(t, types.StatusError, resp.Status)
 			require.Equal(t, tc.respError, resp.Error)
 		})
+	}
+}
+
+func TestRedirectHandlerLogsEachRequestIDOnce(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	requestIDs := []string{"first-request", "second-request"}
+	getter := redirect.NewMockURLGetter(t)
+	getter.EXPECT().GetURL("example").Return("https://example.com", nil).Times(len(requestIDs))
+
+	var output bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&output, nil))
+	router := gin.New()
+	router.Use(requestid.New())
+	router.GET("/:alias", redirect.New(log, getter))
+
+	var requests sync.WaitGroup
+	start := make(chan struct{})
+	for _, id := range requestIDs {
+		requests.Go(func() {
+			<-start
+			req := httptest.NewRequest(http.MethodGet, "/example", nil)
+			req.Header.Set("X-Request-ID", id)
+			router.ServeHTTP(httptest.NewRecorder(), req)
+		})
+	}
+	close(start)
+	requests.Wait()
+
+	logs := output.String()
+	for _, id := range requestIDs {
+		require.Equal(t, 1, strings.Count(logs, `"request_id":"`+id+`"`), logs)
 	}
 }

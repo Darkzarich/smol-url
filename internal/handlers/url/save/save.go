@@ -32,39 +32,36 @@ type URLSaver interface {
 }
 
 func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		const op = "handlers.url.save.New"
+	handlerLog := log.With(slog.String("op", "handlers.url.save.New"))
 
-		log = log.With(
-			slog.String("op", op),
-			slog.String("request_id", requestid.Get(c)),
-		)
+	return func(c *gin.Context) {
+		requestLog := handlerLog.With(slog.String("request_id", requestid.Get(c)))
 
 		var req Request
 
 		err := c.ShouldBindJSON(&req)
 		if errors.Is(err, io.EOF) {
-			log.Error("request body is empty")
+			requestLog.Error("request body is empty")
 
 			c.JSON(http.StatusBadRequest, types.Error("empty request"))
 
 			return
 		}
 		if err != nil {
-			log.Error("failed to decode request body", logger.ErrAttr(err))
+			requestLog.Error("failed to decode request body", logger.ErrAttr(err))
 
 			c.JSON(http.StatusBadRequest, types.Error("failed to decode request"))
 
 			return
 		}
 
-		log.Info("request body decoded", slog.Any("req", req))
+		requestLog.Info("request body decoded", slog.Any("req", req))
 
 		alias := req.Alias
 		if alias == "" {
 			alias, err = gonanoid.New(aliasLength)
 			if err != nil {
-				log.Error("failed to generate random alias", logger.ErrAttr(err))
+				requestLog.Error("failed to generate random alias", logger.ErrAttr(err))
 
 				return
 			}
@@ -72,19 +69,19 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 
 		id, err := urlSaver.SaveURL(req.URL, alias)
 		if errors.Is(err, storage.ErrURLExists) {
-			log.Info("url already exists", slog.String("url", req.URL))
+			requestLog.Info("url already exists", slog.String("url", req.URL))
 
 			c.JSON(http.StatusBadRequest, types.Error("url already exists"))
 
 			return
 		}
 		if err != nil {
-			log.Error("failed to add url", logger.ErrAttr(err))
+			requestLog.Error("failed to add url", logger.ErrAttr(err))
 			c.JSON(http.StatusInternalServerError, types.Error("failed to add url"))
 			return
 		}
 
-		log.Info("url added", slog.Int64("id", id))
+		requestLog.Info("url added", slog.Int64("id", id))
 
 		responseOK(c, alias)
 	}
