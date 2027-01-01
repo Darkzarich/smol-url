@@ -54,15 +54,14 @@ make test-functional
 
 ## Git hooks
 
-Install Lefthook and put the golangci-lint v2 release used by CI on your `PATH`. [Lefthook installation](https://github.com/evilmartians/lefthook#install) · [golangci-lint releases](https://github.com/golangci/golangci-lint/releases) · [CI workflow](.github/workflows/ci.yml)
-
-Enable the hooks once per clone.
+Install Lefthook, then run these commands once per clone. [Lefthook installation](https://github.com/evilmartians/lefthook#install)
 
 ```sh
+make lint-install
 lefthook install
 ```
 
-Commits check staged changes for whitespace errors. Pushes run `make lint test`.
+Commits check staged changes for whitespace errors. Pushes run `make lint test` using the pinned golangci-lint v2 binary in `bin/tools`.
 
 ## Check available links
 

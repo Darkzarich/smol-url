@@ -1,7 +1,9 @@
-.PHONY: generate-mocks generate build run lint test test-functional
+.PHONY: generate-mocks generate build run lint-install lint test test-functional
 
 BINARY_NAME=smol-url
 CONFIG_PATH=./config/local.yaml
+GOLANGCI_LINT_VERSION=v2.16.0
+GOLANGCI_LINT_DIR=./bin/tools
 
 init:
 	@echo "📦 Installing code generation tools..."
@@ -25,8 +27,14 @@ run: build
 	@echo "🚀 Starting $(BINARY_NAME)..."
 	@CONFIG_PATH=$(CONFIG_PATH) ./bin/$(BINARY_NAME) run
 
+lint-install:
+	@installer=$$(mktemp) && \
+		trap 'rm -f "$$installer"' EXIT && \
+		curl -fsSL https://golangci-lint.run/install.sh -o "$$installer" && \
+		sh "$$installer" -b "$(GOLANGCI_LINT_DIR)" "$(GOLANGCI_LINT_VERSION)"
+
 lint:
-	golangci-lint run
+	$(GOLANGCI_LINT_DIR)/golangci-lint run
 
 test:
 	@echo "🧪 Running tests..."
