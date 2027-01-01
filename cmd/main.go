@@ -1,9 +1,16 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"smol-url/internal/config"
 	"smol-url/internal/handlers/url/delete"
@@ -18,11 +25,25 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const shutdownTimeout = 5 * time.Second
+
 func main() {
-	cfg, err := config.Load(os.Getenv("CONFIG_PATH"))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+
+	err := run(ctx, os.Getenv("CONFIG_PATH"))
+
+	stop()
+
 	if err != nil {
-		slog.Error("failed to load configuration from CONFIG_PATH", logger.ErrAttr(err))
+		slog.Error("smol-url stopped with an error", logger.ErrAttr(err))
 		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, configPath string) (err error) {
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		return fmt.Errorf("load configuration from CONFIG_PATH: %w", err)
 	}
 
 	log := logger.NewLogger(cfg.Env)
@@ -30,9 +51,13 @@ func main() {
 
 	storage, err := sqlite.New(cfg.StoragePath)
 	if err != nil {
-		log.Error("failed to initialize storage", logger.ErrAttr(err))
-		os.Exit(1)
+		return fmt.Errorf("initialize storage: %w", err)
 	}
+	defer func() {
+		if closeErr := storage.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close storage: %w", closeErr))
+		}
+	}()
 
 	r := gin.New()
 
@@ -50,11 +75,58 @@ func main() {
 	r.DELETE("/url/:alias", basicAuth, delete.New(log, storage))
 	r.GET("/:alias", redirect.New(log, storage))
 
-	log.Info("initializing server", slog.String("address", cfg.Address))
-	log.Debug("logger debug mode enabled")
-
-	if err := r.Run(cfg.Address); err != nil {
-		log.Error("failed to run HTTP server", logger.ErrAttr(err))
-		os.Exit(1)
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Address)
+	if err != nil {
+		return fmt.Errorf("listen on %q: %w", cfg.Address, err)
 	}
+
+	// Let in-flight requests finish during shutdown, then cancel any remaining work before closing SQLite
+	requestCtx, cancelRequests := context.WithCancel(context.Background())
+	defer cancelRequests()
+
+	server := &http.Server{
+		Handler:      r.Handler(),
+		ReadTimeout:  cfg.ReadWriteTimeout,
+		WriteTimeout: cfg.ReadWriteTimeout,
+		IdleTimeout:  cfg.IdleTimeout,
+		BaseContext: func(net.Listener) context.Context {
+			return requestCtx
+		},
+	}
+
+	log.Info("HTTP server listening", slog.String("address", listener.Addr().String()))
+
+	return serve(ctx, server, listener)
+}
+
+func serve(ctx context.Context, server *http.Server, listener net.Listener) error {
+	served := make(chan struct{})
+
+	var serveErr error
+
+	go func() {
+		defer close(served)
+		serveErr = server.Serve(listener)
+	}()
+
+	select {
+	case <-served:
+	case <-ctx.Done():
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+
+	shutdownErr := server.Shutdown(shutdownCtx)
+	if shutdownErr != nil {
+		shutdownErr = fmt.Errorf("shut down HTTP server: %w", errors.Join(shutdownErr, server.Close()))
+	}
+
+	<-served
+
+	if errors.Is(serveErr, http.ErrServerClosed) {
+		return shutdownErr
+	}
+
+	return errors.Join(fmt.Errorf("serve HTTP: %w", serveErr), shutdownErr)
 }

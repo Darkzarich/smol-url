@@ -69,7 +69,7 @@ func TestDeleteHandler(t *testing.T) {
 
 			if tc.expectMockCall {
 				urlDeleterMock.EXPECT().
-					DeleteURL(tc.alias).
+					DeleteURL(t.Context(), tc.alias).
 					Return(tc.mockError).
 					Once()
 			}
@@ -80,7 +80,7 @@ func TestDeleteHandler(t *testing.T) {
 			router.DELETE("/url", handler)
 			router.DELETE("/url/:alias", handler)
 
-			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodDelete, tc.path, nil)
 			rr := httptest.NewRecorder()
 
 			router.ServeHTTP(rr, req)

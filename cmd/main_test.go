@@ -1,0 +1,75 @@
+package main
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/go-openapi/testify/v2/require"
+)
+
+func TestServeDrainsActiveRequest(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	serverCtx, stop := context.WithCancel(ctx)
+	defer stop()
+	releaseCtx, release := context.WithCancel(ctx)
+	defer release()
+
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	requestStarted := make(chan struct{})
+	shutdownStarted := make(chan struct{})
+	server := &http.Server{
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			close(requestStarted)
+			<-releaseCtx.Done()
+			w.WriteHeader(http.StatusNoContent)
+		}),
+	}
+	server.RegisterOnShutdown(func() { close(shutdownStarted) })
+	serverDone := make(chan error, 1)
+	go func() { serverDone <- serve(serverCtx, server, listener) }()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+listener.Addr().String(), nil)
+	require.NoError(t, err)
+	responseDone := make(chan struct{})
+	var response *http.Response
+	var requestErr error
+	go func() {
+		defer close(responseDone)
+		response, requestErr = http.DefaultClient.Do(req)
+	}()
+
+	select {
+	case <-requestStarted:
+	case <-ctx.Done():
+		t.Fatal("request did not reach the handler")
+	}
+	stop()
+	select {
+	case <-shutdownStarted:
+	case <-ctx.Done():
+		t.Fatal("server did not start shutting down")
+	}
+	select {
+	case err := <-serverDone:
+		t.Fatalf("server stopped while a request was active: %v", err)
+	default:
+	}
+
+	release()
+	<-responseDone
+	require.NoError(t, requestErr)
+	require.NoError(t, response.Body.Close())
+	require.Equal(t, http.StatusNoContent, response.StatusCode)
+	select {
+	case err := <-serverDone:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("server did not stop after the request completed")
+	}
+}

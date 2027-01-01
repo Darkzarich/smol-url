@@ -1,6 +1,7 @@
 package redirect
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -14,7 +15,7 @@ import (
 )
 
 type URLGetter interface {
-	GetURL(alias string) (string, error)
+	GetURL(ctx context.Context, alias string) (string, error)
 }
 
 func New(log *slog.Logger, urlGetter URLGetter) gin.HandlerFunc {
@@ -32,7 +33,7 @@ func New(log *slog.Logger, urlGetter URLGetter) gin.HandlerFunc {
 			return
 		}
 
-		resURL, err := urlGetter.GetURL(alias)
+		resURL, err := urlGetter.GetURL(c.Request.Context(), alias)
 		if errors.Is(err, storage.ErrURLNotFound) {
 			requestLog.Info("url not found", "alias", alias)
 

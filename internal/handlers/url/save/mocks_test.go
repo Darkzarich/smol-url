@@ -5,6 +5,8 @@
 package save
 
 import (
+	"context"
+
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -45,8 +47,8 @@ func (_m *MockURLSaver) EXPECT() *MockURLSaver_Expecter {
 }
 
 // SaveURL provides a mock function for the type MockURLSaver
-func (_mock *MockURLSaver) SaveURL(URL string, alias string) (int64, error) {
-	ret := _mock.Called(URL, alias)
+func (_mock *MockURLSaver) SaveURL(ctx context.Context, URL string, alias string) (int64, error) {
+	ret := _mock.Called(ctx, URL, alias)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SaveURL")
@@ -54,16 +56,16 @@ func (_mock *MockURLSaver) SaveURL(URL string, alias string) (int64, error) {
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(string, string) (int64, error)); ok {
-		return returnFunc(URL, alias)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (int64, error)); ok {
+		return returnFunc(ctx, URL, alias)
 	}
-	if returnFunc, ok := ret.Get(0).(func(string, string) int64); ok {
-		r0 = returnFunc(URL, alias)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) int64); ok {
+		r0 = returnFunc(ctx, URL, alias)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(string, string) error); ok {
-		r1 = returnFunc(URL, alias)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, URL, alias)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -76,25 +78,31 @@ type MockURLSaver_SaveURL_Call struct {
 }
 
 // SaveURL is a helper method to define mock.On call
+//   - ctx context.Context
 //   - URL string
 //   - alias string
-func (_e *MockURLSaver_Expecter) SaveURL(URL any, alias any) *MockURLSaver_SaveURL_Call {
-	return &MockURLSaver_SaveURL_Call{Call: _e.mock.On("SaveURL", URL, alias)}
+func (_e *MockURLSaver_Expecter) SaveURL(ctx any, URL any, alias any) *MockURLSaver_SaveURL_Call {
+	return &MockURLSaver_SaveURL_Call{Call: _e.mock.On("SaveURL", ctx, URL, alias)}
 }
 
-func (_c *MockURLSaver_SaveURL_Call) Run(run func(URL string, alias string)) *MockURLSaver_SaveURL_Call {
+func (_c *MockURLSaver_SaveURL_Call) Run(run func(ctx context.Context, URL string, alias string)) *MockURLSaver_SaveURL_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
+		var arg0 context.Context
 		if args[0] != nil {
-			arg0 = args[0].(string)
+			arg0 = args[0].(context.Context)
 		}
 		var arg1 string
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -105,7 +113,7 @@ func (_c *MockURLSaver_SaveURL_Call) Return(n int64, err error) *MockURLSaver_Sa
 	return _c
 }
 
-func (_c *MockURLSaver_SaveURL_Call) RunAndReturn(run func(URL string, alias string) (int64, error)) *MockURLSaver_SaveURL_Call {
+func (_c *MockURLSaver_SaveURL_Call) RunAndReturn(run func(ctx context.Context, URL string, alias string) (int64, error)) *MockURLSaver_SaveURL_Call {
 	_c.Call.Return(run)
 	return _c
 }

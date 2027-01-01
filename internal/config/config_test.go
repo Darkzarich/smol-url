@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"smol-url/internal/config"
 
@@ -56,6 +57,8 @@ http_server:
 		require.Equal(t, "admin", cfg.User)
 		require.Equal(t, "secret", cfg.Password)
 		require.Equal(t, "localhost:8080", cfg.Address)
+		require.Equal(t, 4*time.Second, cfg.ReadWriteTimeout)
+		require.Equal(t, 30*time.Second, cfg.IdleTimeout)
 	})
 
 	t.Run("Overrides password from environment", func(t *testing.T) {

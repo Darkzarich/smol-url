@@ -1,6 +1,7 @@
 package delete
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -14,7 +15,7 @@ import (
 )
 
 type URLDeleter interface {
-	DeleteURL(alias string) error
+	DeleteURL(ctx context.Context, alias string) error
 }
 
 func New(log *slog.Logger, urlDeleter URLDeleter) gin.HandlerFunc {
@@ -32,7 +33,7 @@ func New(log *slog.Logger, urlDeleter URLDeleter) gin.HandlerFunc {
 			return
 		}
 
-		err := urlDeleter.DeleteURL(alias)
+		err := urlDeleter.DeleteURL(c.Request.Context(), alias)
 		if errors.Is(err, storage.ErrURLNotFound) {
 			requestLog.Info("url not found", "alias", alias)
 

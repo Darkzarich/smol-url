@@ -42,6 +42,8 @@ make run
 
 `make run` and `make test-functional` create the database directory for the default local config. For a custom config, create its database directory before starting the service.
 
+The `http_server.timeout` setting applies to HTTP reads and writes, and `idle_timeout` controls how long an idle connection stays open. On Ctrl-C or SIGTERM, the server stops accepting connections, gives active requests up to five seconds to finish, and closes SQLite.
+
 Run unit tests:
 
 ```sh

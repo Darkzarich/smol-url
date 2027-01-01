@@ -102,7 +102,7 @@ func TestSaveHandler(t *testing.T) {
 					aliasMatcher = tc.alias
 				}
 
-				urlSaverMock.On("SaveURL", tc.url, aliasMatcher).
+				urlSaverMock.On("SaveURL", t.Context(), tc.url, aliasMatcher).
 					Return(int64(1), tc.mockError).
 					Once()
 			}
@@ -124,7 +124,7 @@ func TestSaveHandler(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			req, err := http.NewRequest(http.MethodPost, "/url", bytes.NewReader(bodyBytes))
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "/url", bytes.NewReader(bodyBytes))
 			require.NoError(t, err)
 			req.Header.Set("Content-Type", "application/json")
 

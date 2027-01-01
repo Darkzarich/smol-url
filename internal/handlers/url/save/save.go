@@ -1,6 +1,7 @@
 package save
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -28,7 +29,7 @@ type Response struct {
 }
 
 type URLSaver interface {
-	SaveURL(URL, alias string) (int64, error)
+	SaveURL(ctx context.Context, URL, alias string) (int64, error)
 }
 
 func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
@@ -67,7 +68,7 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 			}
 		}
 
-		id, err := urlSaver.SaveURL(req.URL, alias)
+		id, err := urlSaver.SaveURL(c.Request.Context(), req.URL, alias)
 		if errors.Is(err, storage.ErrURLExists) {
 			requestLog.Info("url already exists", slog.String("url", req.URL))
 

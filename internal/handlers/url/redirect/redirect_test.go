@@ -75,7 +75,7 @@ func TestRedirectHandler(t *testing.T) {
 
 			if tc.expectMockCall {
 				urlGetterMock.EXPECT().
-					GetURL(tc.alias).
+					GetURL(t.Context(), tc.alias).
 					Return(tc.url, tc.mockError).
 					Once()
 			}
@@ -86,7 +86,7 @@ func TestRedirectHandler(t *testing.T) {
 			router.GET("/", handler)
 			router.GET("/url/:alias", handler)
 
-			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tc.path, nil)
 			rr := httptest.NewRecorder()
 
 			router.ServeHTTP(rr, req)
@@ -112,7 +112,7 @@ func TestRedirectHandlerLogsEachRequestIDOnce(t *testing.T) {
 
 	requestIDs := []string{"first-request", "second-request"}
 	getter := redirect.NewMockURLGetter(t)
-	getter.EXPECT().GetURL("example").Return("https://example.com", nil).Times(len(requestIDs))
+	getter.EXPECT().GetURL(t.Context(), "example").Return("https://example.com", nil).Times(len(requestIDs))
 
 	var output bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&output, nil))
@@ -125,7 +125,7 @@ func TestRedirectHandlerLogsEachRequestIDOnce(t *testing.T) {
 	for _, id := range requestIDs {
 		requests.Go(func() {
 			<-start
-			req := httptest.NewRequest(http.MethodGet, "/example", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/example", nil)
 			req.Header.Set("X-Request-ID", id)
 			router.ServeHTTP(httptest.NewRecorder(), req)
 		})
