@@ -18,7 +18,10 @@ import (
 	gonanoid "github.com/matoous/go-nanoid/v2"
 )
 
-const aliasLength = 6
+const (
+	aliasLength          = 6
+	maxGeneratedAttempts = 3
+)
 
 var customAliasPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
@@ -73,33 +76,40 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 
 		requestLog.Info("request body decoded", slog.Any("req", req))
 
-		alias := req.Alias
-		if alias == "" {
-			alias, err = gonanoid.New(aliasLength)
-			if err != nil {
-				requestLog.Error("failed to generate random alias", logger.ErrAttr(err))
+		for range maxGeneratedAttempts {
+			alias := req.Alias
+			if alias == "" {
+				alias, err = gonanoid.New(aliasLength)
+				if err != nil {
+					requestLog.Error("failed to generate random alias", logger.ErrAttr(err))
+					c.JSON(http.StatusInternalServerError, types.Error("failed to generate alias"))
+					return
+				}
+			}
 
+			id, err := urlSaver.SaveURL(c.Request.Context(), req.URL, alias)
+			if errors.Is(err, storage.ErrAliasTaken) {
+				if req.Alias == "" {
+					continue
+				}
+
+				requestLog.Info("alias already taken", slog.String("alias", alias))
+				c.JSON(http.StatusConflict, types.Error("alias already taken"))
 				return
 			}
-		}
+			if err != nil {
+				requestLog.Error("failed to add url", logger.ErrAttr(err))
+				c.JSON(http.StatusInternalServerError, types.Error("failed to add url"))
+				return
+			}
 
-		id, err := urlSaver.SaveURL(c.Request.Context(), req.URL, alias)
-		if errors.Is(err, storage.ErrURLExists) {
-			requestLog.Info("url already exists", slog.String("url", req.URL))
-
-			c.JSON(http.StatusBadRequest, types.Error("url already exists"))
-
-			return
-		}
-		if err != nil {
-			requestLog.Error("failed to add url", logger.ErrAttr(err))
-			c.JSON(http.StatusInternalServerError, types.Error("failed to add url"))
+			requestLog.Info("url added", slog.Int64("id", id))
+			responseOK(c, alias)
 			return
 		}
 
-		requestLog.Info("url added", slog.Int64("id", id))
-
-		responseOK(c, alias)
+		requestLog.Error("generated alias attempts exhausted")
+		c.JSON(http.StatusInternalServerError, types.Error("failed to allocate alias"))
 	}
 }
 

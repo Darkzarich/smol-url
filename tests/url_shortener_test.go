@@ -51,6 +51,17 @@ func TestURLShortener_HappyPath(t *testing.T) {
 		JSON().Object().
 		HasValue("alias", alias)
 
+	e.POST("/url").
+		WithJSON(save.Request{
+			URL:   "https://example.com/other",
+			Alias: alias,
+		}).
+		WithBasicAuth(authUser, authPassword).
+		Expect().
+		Status(http.StatusConflict).
+		JSON().Object().
+		HasValue("error", "alias already taken")
+
 	e.GET("/" + alias).
 		Expect().
 		Status(http.StatusFound).

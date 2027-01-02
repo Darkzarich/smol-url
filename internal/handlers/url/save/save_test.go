@@ -36,6 +36,7 @@ func TestSaveHandler(t *testing.T) {
 		respError      string
 		mockError      error
 		expectMockCall bool
+		collisions     int
 	}{
 		{
 			name:           "Success with custom alias",
@@ -137,17 +138,30 @@ func TestSaveHandler(t *testing.T) {
 			respError:      invalidAlias,
 		},
 		{
-			name:           "URL already exists",
+			name:           "Custom alias already taken",
 			alias:          "test_alias",
 			url:            "https://google.com",
-			expectedStatus: http.StatusBadRequest,
-			respError:      "url already exists",
-			mockError:      storage.ErrURLExists,
+			expectedStatus: http.StatusConflict,
+			respError:      "alias already taken",
+			mockError:      storage.ErrAliasTaken,
 			expectMockCall: true,
 		},
 		{
-			name:           "SaveURL internal error",
-			alias:          "test_alias",
+			name:           "Generated alias succeeds after two collisions",
+			url:            "https://example.com",
+			expectedStatus: http.StatusOK,
+			collisions:     2,
+			expectMockCall: true,
+		},
+		{
+			name:           "Generated alias exhausts attempts after three collisions",
+			url:            "https://example.com",
+			expectedStatus: http.StatusInternalServerError,
+			respError:      "failed to allocate alias",
+			collisions:     3,
+		},
+		{
+			name:           "Generated alias does not retry on storage error",
 			url:            "https://google.com",
 			expectedStatus: http.StatusInternalServerError,
 			respError:      "failed to add url",
@@ -160,6 +174,11 @@ func TestSaveHandler(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			urlSaverMock := save.NewMockURLSaver(t)
 
+			if tc.collisions > 0 {
+				urlSaverMock.On("SaveURL", t.Context(), tc.url, mock.AnythingOfType("string")).
+					Return(int64(0), storage.ErrAliasTaken).
+					Times(tc.collisions)
+			}
 			if tc.expectMockCall {
 				var aliasMatcher any = mock.AnythingOfType("string")
 				if tc.alias != "" {
@@ -205,7 +224,7 @@ func TestSaveHandler(t *testing.T) {
 				if tc.alias != "" {
 					require.Equal(t, tc.alias, resp.Alias)
 				} else {
-					require.Len(t, resp.Alias, 6)
+					require.Regexp(t, `^[A-Za-z0-9_-]{6}$`, resp.Alias)
 				}
 			}
 		})

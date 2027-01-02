@@ -89,7 +89,7 @@ func (s *Storage) SaveURL(ctx context.Context, urlToSave string, alias string) (
 	if err != nil {
 		var sqliteErr sqlite3.Error
 		if errors.As(err, &sqliteErr) && sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique {
-			return 0, fmt.Errorf("%s: %w", op, storage.ErrURLExists)
+			return 0, fmt.Errorf("%s: %w", op, storage.ErrAliasTaken)
 		}
 		return 0, fmt.Errorf("%s: %w", op, err)
 	}
