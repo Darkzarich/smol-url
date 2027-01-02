@@ -18,7 +18,7 @@ curl -u admin:secret -H 'Content-Type: application/json' \
 > {"status":"OK","alias":"c1UPzQ"}
 ```
 
-The destination must be an absolute `http` or `https` URL with a hostname. Invalid input returns HTTP `400`.
+The destination must be an absolute `http` or `https` URL with a hostname. Set `alias` to a custom code of 1–64 ASCII letters, digits, underscores, or hyphens. Aliases are case-sensitive. Omit `alias` or pass an empty string to generate a code. Invalid input returns HTTP `400`.
 
 Open the link in your browser:
 

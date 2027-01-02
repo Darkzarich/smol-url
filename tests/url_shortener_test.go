@@ -5,6 +5,7 @@ package tests
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"smol-url/internal/handlers/url/save"
@@ -36,7 +37,7 @@ func TestURLShortener_HappyPath(t *testing.T) {
 		Reporter: httpexpect.NewAssertReporter(t),
 	})
 
-	alias := gofakeit.LetterN(10)
+	alias := "Test_" + gofakeit.LetterN(10) + "-1"
 	longURL := "https://example.com/a%2Fb?search=one+two#results"
 
 	e.POST("/url").
@@ -54,6 +55,10 @@ func TestURLShortener_HappyPath(t *testing.T) {
 		Expect().
 		Status(http.StatusFound).
 		Header("Location").IsEqual(longURL)
+
+	e.GET("/" + strings.ToLower(alias)).
+		Expect().
+		Status(http.StatusNotFound)
 
 	e.DELETE("/url/"+alias).
 		WithBasicAuth(authUser, authPassword).

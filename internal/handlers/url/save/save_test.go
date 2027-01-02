@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"smol-url/internal/handlers/url/save"
@@ -21,7 +22,10 @@ func TestSaveHandler(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	log := slog.New(slog.DiscardHandler)
-	const invalidDestination = "url must be an absolute HTTP or HTTPS URL with a hostname"
+	const (
+		invalidDestination = "url must be an absolute HTTP or HTTPS URL with a hostname"
+		invalidAlias       = "alias must contain 1 to 64 letters, digits, underscores, or hyphens"
+	)
 
 	cases := []struct {
 		name           string
@@ -35,15 +39,22 @@ func TestSaveHandler(t *testing.T) {
 	}{
 		{
 			name:           "Success with custom alias",
-			alias:          "test_alias",
+			alias:          "A" + strings.Repeat("a", 60) + "_1-",
 			url:            "https://example.com/a%2Fb?search=one+two#results",
 			expectedStatus: http.StatusOK,
 			expectMockCall: true,
 		},
 		{
-			name:           "Success with HTTP destination",
-			alias:          "http_alias",
+			name:           "Success with one-character alias and HTTP destination",
+			alias:          "_",
 			url:            "http://example.com:8080/path",
+			expectedStatus: http.StatusOK,
+			expectMockCall: true,
+		},
+		{
+			name:           "Success with url as the custom alias",
+			alias:          "url",
+			url:            "https://example.com",
 			expectedStatus: http.StatusOK,
 			expectMockCall: true,
 		},
@@ -103,6 +114,27 @@ func TestSaveHandler(t *testing.T) {
 			url:            "//example.com/path",
 			expectedStatus: http.StatusBadRequest,
 			respError:      invalidDestination,
+		},
+		{
+			name:           "Custom alias spans multiple path segments",
+			alias:          "test/alias",
+			url:            "https://example.com",
+			expectedStatus: http.StatusBadRequest,
+			respError:      invalidAlias,
+		},
+		{
+			name:           "Custom alias includes a percent escape",
+			alias:          "test%2Falias",
+			url:            "https://example.com",
+			expectedStatus: http.StatusBadRequest,
+			respError:      invalidAlias,
+		},
+		{
+			name:           "Custom alias is too long",
+			alias:          strings.Repeat("a", 65),
+			url:            "https://example.com",
+			expectedStatus: http.StatusBadRequest,
+			respError:      invalidAlias,
 		},
 		{
 			name:           "URL already exists",

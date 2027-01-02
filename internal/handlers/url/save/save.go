@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 
 	"smol-url/internal/logger"
 	"smol-url/internal/storage"
@@ -18,6 +19,8 @@ import (
 )
 
 const aliasLength = 6
+
+var customAliasPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 type Request struct {
 	URL   string `json:"url" binding:"required"`
@@ -60,6 +63,11 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 		destination, err := url.Parse(req.URL)
 		if err != nil || (destination.Scheme != "http" && destination.Scheme != "https") || destination.Hostname() == "" {
 			c.JSON(http.StatusBadRequest, types.Error("url must be an absolute HTTP or HTTPS URL with a hostname"))
+			return
+		}
+
+		if req.Alias != "" && !customAliasPattern.MatchString(req.Alias) {
+			c.JSON(http.StatusBadRequest, types.Error("alias must contain 1 to 64 letters, digits, underscores, or hyphens"))
 			return
 		}
 
