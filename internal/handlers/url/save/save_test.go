@@ -25,7 +25,9 @@ func TestSaveHandler(t *testing.T) {
 	const (
 		invalidDestination = "url must be an absolute HTTP or HTTPS URL with a hostname"
 		invalidAlias       = "alias must contain 1 to 64 letters, digits, underscores, or hyphens"
+		destinationPrefix  = "https://example.com/"
 	)
+	maxDestination := destinationPrefix + strings.Repeat("a", 2048-len(destinationPrefix))
 
 	cases := []struct {
 		name           string
@@ -65,6 +67,18 @@ func TestSaveHandler(t *testing.T) {
 			url:            "https://google.com",
 			expectedStatus: http.StatusOK,
 			expectMockCall: true,
+		},
+		{
+			name:           "Success at destination byte limit",
+			url:            maxDestination,
+			expectedStatus: http.StatusOK,
+			expectMockCall: true,
+		},
+		{
+			name:           "Destination exceeds its byte limit",
+			url:            maxDestination + "a",
+			expectedStatus: http.StatusBadRequest,
+			respError:      "url must be at most 2048 bytes",
 		},
 		{
 			name:           "Empty request body",

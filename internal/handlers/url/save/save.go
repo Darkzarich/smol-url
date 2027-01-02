@@ -21,6 +21,7 @@ import (
 const (
 	aliasLength          = 6
 	maxGeneratedAttempts = 3
+	maxDestinationBytes  = 2048
 )
 
 var customAliasPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -60,6 +61,11 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 
 			c.JSON(http.StatusBadRequest, types.Error("failed to decode request"))
 
+			return
+		}
+
+		if len(req.URL) > maxDestinationBytes {
+			c.JSON(http.StatusBadRequest, types.Error("url must be at most 2048 bytes"))
 			return
 		}
 
