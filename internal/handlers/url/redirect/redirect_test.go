@@ -63,7 +63,7 @@ func TestRedirectHandler(t *testing.T) {
 			path:           "/url/test_alias",
 			alias:          "test_alias",
 			mockError:      errors.New("unexpected db error"),
-			expectedStatus: http.StatusBadRequest,
+			expectedStatus: http.StatusInternalServerError,
 			respError:      "internal error",
 			expectMockCall: true,
 		},

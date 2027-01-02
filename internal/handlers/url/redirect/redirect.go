@@ -44,7 +44,7 @@ func New(log *slog.Logger, urlGetter URLGetter) gin.HandlerFunc {
 		if err != nil {
 			requestLog.Error("failed to get url", logger.ErrAttr(err))
 
-			c.JSON(http.StatusBadRequest, types.Error("internal error"))
+			c.JSON(http.StatusInternalServerError, types.Error("internal error"))
 
 			return
 		}
