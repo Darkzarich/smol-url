@@ -59,21 +59,7 @@ func run(ctx context.Context, configPath string) (err error) {
 		}
 	}()
 
-	r := gin.New()
-
-	r.Use(requestid.New())
-	r.Use(gin.CustomRecovery(func(c *gin.Context, recovered any) {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-			"error": "internal server error",
-		})
-	}))
-	r.Use(ml.New(log))
-
-	basicAuth := auth.New(cfg.User, cfg.Password)
-
-	r.POST("/url", basicAuth, save.New(log, storage))
-	r.DELETE("/url/:alias", basicAuth, delete.New(log, storage))
-	r.GET("/:alias", redirect.New(log, storage))
+	r := newRouter(log, storage, cfg.User, cfg.Password)
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Address)
 	if err != nil {
@@ -97,6 +83,26 @@ func run(ctx context.Context, configPath string) (err error) {
 	log.Info("HTTP server listening", slog.String("address", listener.Addr().String()))
 
 	return serve(ctx, server, listener)
+}
+
+func newRouter(log *slog.Logger, store *sqlite.Storage, user, password string) *gin.Engine {
+	r := gin.New()
+
+	r.Use(requestid.New())
+	r.Use(gin.CustomRecovery(func(c *gin.Context, recovered any) {
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
+	}))
+	r.Use(ml.New(log))
+
+	basicAuth := auth.New(user, password)
+
+	r.POST("/url", basicAuth, save.New(log, store))
+	r.DELETE("/url/:alias", basicAuth, delete.New(log, store))
+	r.GET("/:alias", redirect.New(log, store))
+
+	return r
 }
 
 func serve(ctx context.Context, server *http.Server, listener net.Listener) error {
