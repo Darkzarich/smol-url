@@ -62,6 +62,7 @@ func TestBasicAuth(t *testing.T) {
 			router := gin.New()
 			router.GET("/protected", auth.New(user, password), func(c *gin.Context) {
 				handlerCalled = true
+				require.Equal(t, user, c.GetString(gin.AuthUserKey))
 				c.Status(http.StatusOK)
 			})
 
@@ -75,6 +76,10 @@ func TestBasicAuth(t *testing.T) {
 
 			require.Equal(t, tc.expectedStatus, rr.Code)
 			require.Equal(t, tc.expectHandler, handlerCalled)
+			if tc.expectedStatus == http.StatusUnauthorized {
+				require.Equal(t, `Basic realm="Authorization Required"`, rr.Header().Get("WWW-Authenticate"))
+				require.JSONEq(t, `{"status":"Error","error":"unauthorized"}`, rr.Body.String())
+			}
 		})
 	}
 }
