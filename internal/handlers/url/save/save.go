@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-contrib/requestid"
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 )
 
@@ -22,6 +23,8 @@ const (
 	aliasLength          = 6
 	maxGeneratedAttempts = 3
 	maxDestinationBytes  = 2048
+	// This leaves room for both fields at their limits, even when JSON escapes every character.
+	maxCreateBodyBytes = 16 << 10
 )
 
 var customAliasPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -48,15 +51,19 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 
 		var req Request
 
-		err := c.ShouldBindJSON(&req)
-		if errors.Is(err, io.EOF) {
+		err := bindRequest(c, &req)
+		var tooLarge *http.MaxBytesError
+		switch {
+		case errors.As(err, &tooLarge):
+			c.JSON(http.StatusRequestEntityTooLarge, types.Error("request body exceeds 16 KiB"))
+			return
+		case errors.Is(err, io.EOF):
 			requestLog.Error("request body is empty")
 
 			c.JSON(http.StatusBadRequest, types.Error("empty request"))
 
 			return
-		}
-		if err != nil {
+		case err != nil:
 			requestLog.Error("failed to decode request body", logger.ErrAttr(err))
 
 			c.JSON(http.StatusBadRequest, types.Error("failed to decode request"))
@@ -117,6 +124,18 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 		requestLog.Error("generated alias attempts exhausted")
 		c.JSON(http.StatusInternalServerError, types.Error("failed to allocate alias"))
 	}
+}
+
+func bindRequest(c *gin.Context, req *Request) error {
+	if c.Request.ContentLength > maxCreateBodyBytes {
+		return &http.MaxBytesError{Limit: maxCreateBodyBytes}
+	}
+
+	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, maxCreateBodyBytes))
+	if err != nil {
+		return err
+	}
+	return binding.JSON.BindBody(body, req)
 }
 
 func responseOK(c *gin.Context, alias string) {

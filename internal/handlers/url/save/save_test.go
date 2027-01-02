@@ -12,6 +12,7 @@ import (
 
 	"smol-url/internal/handlers/url/save"
 	"smol-url/internal/storage"
+	"smol-url/internal/types"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-openapi/testify/v2/require"
@@ -26,8 +27,12 @@ func TestSaveHandler(t *testing.T) {
 		invalidDestination = "url must be an absolute HTTP or HTTPS URL with a hostname"
 		invalidAlias       = "alias must contain 1 to 64 letters, digits, underscores, or hyphens"
 		destinationPrefix  = "https://example.com/"
+		bodyLimit          = 16 << 10
 	)
 	maxDestination := destinationPrefix + strings.Repeat("a", 2048-len(destinationPrefix))
+	maxAlias := strings.Repeat("a", 64)
+	validBody := `{"url":"` + maxDestination + `","alias":"` + maxAlias + `"}`
+	maxBody := validBody + strings.Repeat(" ", bodyLimit-len(validBody))
 
 	cases := []struct {
 		name           string
@@ -39,6 +44,7 @@ func TestSaveHandler(t *testing.T) {
 		mockError      error
 		expectMockCall bool
 		collisions     int
+		unknownLength  bool
 	}{
 		{
 			name:           "Success with custom alias",
@@ -69,10 +75,25 @@ func TestSaveHandler(t *testing.T) {
 			expectMockCall: true,
 		},
 		{
-			name:           "Success at destination byte limit",
+			name:           "Success at body and field limits",
+			rawBody:        maxBody,
+			alias:          maxAlias,
 			url:            maxDestination,
 			expectedStatus: http.StatusOK,
 			expectMockCall: true,
+		},
+		{
+			name:           "Oversized body with a content length",
+			rawBody:        maxBody + " ",
+			expectedStatus: http.StatusRequestEntityTooLarge,
+			respError:      "request body exceeds 16 KiB",
+		},
+		{
+			name:           "Oversized body with an unknown length after a valid JSON object",
+			rawBody:        maxBody + " ",
+			unknownLength:  true,
+			expectedStatus: http.StatusRequestEntityTooLarge,
+			respError:      "request body exceeds 16 KiB",
 		},
 		{
 			name:           "Destination exceeds its byte limit",
@@ -224,6 +245,9 @@ func TestSaveHandler(t *testing.T) {
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "/url", bytes.NewReader(bodyBytes))
 			require.NoError(t, err)
 			req.Header.Set("Content-Type", "application/json")
+			if tc.unknownLength {
+				req.ContentLength = -1
+			}
 
 			rr := httptest.NewRecorder()
 			router.ServeHTTP(rr, req)
@@ -235,11 +259,14 @@ func TestSaveHandler(t *testing.T) {
 			require.Equal(t, tc.respError, resp.Error)
 
 			if tc.expectedStatus == http.StatusOK {
+				require.Equal(t, types.StatusOK, resp.Status)
 				if tc.alias != "" {
 					require.Equal(t, tc.alias, resp.Alias)
 				} else {
 					require.Regexp(t, `^[A-Za-z0-9_-]{6}$`, resp.Alias)
 				}
+			} else {
+				require.Equal(t, types.StatusError, resp.Status)
 			}
 		})
 	}
