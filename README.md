@@ -18,7 +18,13 @@ curl -u admin:secret -H 'Content-Type: application/json' \
 > {"status":"OK","alias":"c1UPzQ"}
 ```
 
-The destination must be an absolute `http` or `https` URL with a hostname. Set `alias` to a custom code of 1–64 ASCII letters, digits, underscores, or hyphens. Aliases are case-sensitive. Omit `alias` or pass an empty string to generate a code. Invalid input returns HTTP `400`, and a taken custom alias returns HTTP `409`.
+`POST /url` returns HTTP `200` with the alias on success. The destination must be an absolute `http` or `https` URL with a hostname and at most 2,048 bytes. Set `alias` to a custom code of 1–64 ASCII letters, digits, underscores, or hyphens. Aliases are case-sensitive. Omit `alias` or pass an empty string to generate a code.
+
+Smol-URL returns API errors as JSON with `status` set to `Error` and a human-readable `error` message. For example, an invalid create request returns HTTP `400`, a taken custom alias returns HTTP `409`, and a create body larger than 16 KiB returns HTTP `413`.
+
+```json
+{"status":"Error","error":"alias already taken"}
+```
 
 Open the link in your browser:
 
