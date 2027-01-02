@@ -37,7 +37,7 @@ func TestURLShortener_HappyPath(t *testing.T) {
 	})
 
 	alias := gofakeit.LetterN(10)
-	longURL := gofakeit.URL()
+	longURL := "https://example.com/a%2Fb?search=one+two#results"
 
 	e.POST("/url").
 		WithJSON(save.Request{

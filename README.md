@@ -12,10 +12,13 @@ A tiny URL-shortener pet project written in Go.
 Save link (requires basic auth):
 
 ```sh
-curl -u admin:secret -X POST -d '{"URL": "https://google.com"}' "localhost:8080/url"
+curl -u admin:secret -H 'Content-Type: application/json' \
+  -d '{"url":"https://google.com"}' http://localhost:8080/url
 
 > {"status":"OK","alias":"c1UPzQ"}
 ```
+
+The destination must be an absolute `http` or `https` URL with a hostname. Invalid input returns HTTP `400`.
 
 Open the link in your browser:
 

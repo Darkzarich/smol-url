@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 
 	"smol-url/internal/logger"
 	"smol-url/internal/storage"
@@ -19,7 +20,7 @@ import (
 const aliasLength = 6
 
 type Request struct {
-	URL   string `json:"url" binding:"required,url"`
+	URL   string `json:"url" binding:"required"`
 	Alias string `json:"alias,omitempty"`
 }
 
@@ -53,6 +54,12 @@ func New(log *slog.Logger, urlSaver URLSaver) gin.HandlerFunc {
 
 			c.JSON(http.StatusBadRequest, types.Error("failed to decode request"))
 
+			return
+		}
+
+		destination, err := url.Parse(req.URL)
+		if err != nil || (destination.Scheme != "http" && destination.Scheme != "https") || destination.Hostname() == "" {
+			c.JSON(http.StatusBadRequest, types.Error("url must be an absolute HTTP or HTTPS URL with a hostname"))
 			return
 		}
 

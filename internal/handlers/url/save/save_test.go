@@ -21,6 +21,7 @@ func TestSaveHandler(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	log := slog.New(slog.DiscardHandler)
+	const invalidDestination = "url must be an absolute HTTP or HTTPS URL with a hostname"
 
 	cases := []struct {
 		name           string
@@ -35,7 +36,14 @@ func TestSaveHandler(t *testing.T) {
 		{
 			name:           "Success with custom alias",
 			alias:          "test_alias",
-			url:            "https://google.com",
+			url:            "https://example.com/a%2Fb?search=one+two#results",
+			expectedStatus: http.StatusOK,
+			expectMockCall: true,
+		},
+		{
+			name:           "Success with HTTP destination",
+			alias:          "http_alias",
+			url:            "http://example.com:8080/path",
 			expectedStatus: http.StatusOK,
 			expectMockCall: true,
 		},
@@ -70,7 +78,31 @@ func TestSaveHandler(t *testing.T) {
 			alias:          "some_alias",
 			url:            "not-a-valid-url",
 			expectedStatus: http.StatusBadRequest,
-			respError:      "failed to decode request",
+			respError:      invalidDestination,
+		},
+		{
+			name:           "Destination scheme is unsupported",
+			url:            "ftp://example.com/path",
+			expectedStatus: http.StatusBadRequest,
+			respError:      invalidDestination,
+		},
+		{
+			name:           "Destination host is missing",
+			url:            "https:///path",
+			expectedStatus: http.StatusBadRequest,
+			respError:      invalidDestination,
+		},
+		{
+			name:           "Destination host only has a port",
+			url:            "https://:443/path",
+			expectedStatus: http.StatusBadRequest,
+			respError:      invalidDestination,
+		},
+		{
+			name:           "Destination scheme is missing",
+			url:            "//example.com/path",
+			expectedStatus: http.StatusBadRequest,
+			respError:      invalidDestination,
 		},
 		{
 			name:           "URL already exists",
