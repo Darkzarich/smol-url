@@ -30,6 +30,7 @@ func TestRouterErrorResponses(t *testing.T) {
 		status int
 		body   string
 	}{
+		{path: "/", status: http.StatusNotFound, body: `{"status":"Error","error":"route not found"}`},
 		{path: "/test/panic", status: http.StatusInternalServerError, body: `{"status":"Error","error":"internal server error"}`},
 	}
 	for _, tc := range cases {

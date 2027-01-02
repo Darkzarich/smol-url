@@ -96,6 +96,9 @@ func newRouter(log *slog.Logger, store *sqlite.Storage, user, password string) *
 		}
 	}))
 	r.Use(ml.New(log))
+	r.NoRoute(func(c *gin.Context) {
+		c.AbortWithStatusJSON(http.StatusNotFound, types.Error("route not found"))
+	})
 
 	basicAuth := auth.New(user, password)
 	r.POST("/url", basicAuth, save.New(log, store))
