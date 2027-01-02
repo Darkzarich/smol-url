@@ -2,13 +2,47 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"smol-url/internal/storage/sqlite"
+
+	"github.com/gin-gonic/gin"
 	"github.com/go-openapi/testify/v2/require"
 )
+
+func TestRouterErrorResponses(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	store, err := sqlite.New(filepath.Join(t.TempDir(), "storage.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+
+	router := newRouter(slog.New(slog.DiscardHandler), store, "admin", "secret")
+	router.GET("/test/panic", func(_ *gin.Context) { panic("test panic") })
+
+	cases := []struct {
+		path   string
+		status int
+		body   string
+	}{
+		{path: "/test/panic", status: http.StatusInternalServerError, body: `{"status":"Error","error":"internal server error"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.path, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tc.path, nil)
+			router.ServeHTTP(recorder, req)
+
+			require.Equal(t, tc.status, recorder.Code)
+			require.JSONEq(t, tc.body, recorder.Body.String())
+		})
+	}
+}
 
 func TestServeDrainsActiveRequest(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

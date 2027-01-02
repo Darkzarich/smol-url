@@ -20,6 +20,7 @@ import (
 	"smol-url/internal/middleware/auth"
 	ml "smol-url/internal/middleware/logger"
 	"smol-url/internal/storage/sqlite"
+	"smol-url/internal/types"
 
 	"github.com/gin-contrib/requestid"
 	"github.com/gin-gonic/gin"
@@ -87,17 +88,16 @@ func run(ctx context.Context, configPath string) (err error) {
 
 func newRouter(log *slog.Logger, store *sqlite.Storage, user, password string) *gin.Engine {
 	r := gin.New()
-
 	r.Use(requestid.New())
-	r.Use(gin.CustomRecovery(func(c *gin.Context, recovered any) {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-			"error": "internal server error",
-		})
+	r.Use(gin.CustomRecovery(func(c *gin.Context, _ any) {
+		c.Abort()
+		if !c.Writer.Written() {
+			c.JSON(http.StatusInternalServerError, types.Error("internal server error"))
+		}
 	}))
 	r.Use(ml.New(log))
 
 	basicAuth := auth.New(user, password)
-
 	r.POST("/url", basicAuth, save.New(log, store))
 	r.DELETE("/url/:alias", basicAuth, delete.New(log, store))
 	r.GET("/:alias", redirect.New(log, store))
